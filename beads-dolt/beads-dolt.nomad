@@ -211,7 +211,7 @@ EOF
 
             # https://www.dolthub.com/blog/2023-11-06-securing-procedures/
             config {
-                image   = "mysql:8.0"
+                image   = "mysql:8.4"
                 command = "sh"
                 args = [
                     "-ec",
