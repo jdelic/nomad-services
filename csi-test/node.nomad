@@ -13,7 +13,7 @@ job "node" {
             config {
                 # thanks rocketDuck for aiming directly at Nomad :)
                 # https://gitlab.com/rocketduck/csi-plugin-nfs
-                image = "registry.gitlab.com/rocketduck/csi-plugin-nfs:0.6.1"
+                image = "registry.gitlab.com/rocketduck/csi-plugin-nfs:1.1.0"
                 args = [
                     "--type=node",
                     "--endpoint=${CSI_ENDPOINT}", # provided by csi_plugin{}

@@ -35,8 +35,8 @@
 #     Example: matrix.example.com:8448
 #
 #   matrix_rtc_hostname
-#     Public hostname for MatrixRTC / LiveKit traffic. The same host serves
-#     LiveKit websockets and the JWT endpoint via path-based routing.
+#     Public hostname for MatrixRTC / LiveKit traffic (websockets and the
+#     LiveKit API). Tuwunel itself issues the LiveKit tokens.
 #     Example: matrix-rtc.example.com
 #
 #   issuer_url
@@ -112,16 +112,15 @@ variable "turn_server_hostname" {
 #     Required keys: client_id, client_secret
 #
 #   nomad/jobs/tuwunel/matrix-rtc
-#     Shared LiveKit API key and secret used by livekit-server and
-#     lk-jwt-service.
+#     LiveKit API key and secret. Tuwunel signs call tokens with them, calls
+#     the LiveKit API and verifies LiveKit's webhooks (native mode, there is no
+#     lk-jwt-service).
 #     Required keys: livekit_key, livekit_secret
-#     These are locally chosen shared credentials, not values issued by an
+#     The values must be identical to nomad/jobs/tuwunel-livekit/matrix-rtc,
+#     which livekit-server reads. They are locally chosen, not issued by an
 #     external service. livekit_key is a stable key id, for example "matrix".
 #     livekit_secret should be a long random string, for example:
 #       openssl rand -base64 48
-#     Store both in Nomad's variable store. Do not enter them into Tuwunel
-#     separately; Tuwunel only publishes the MatrixRTC JWT endpoint URL, while
-#     lk-jwt-service signs LiveKit tokens and livekit-server verifies them.
 
 job "tuwunel" {
     datacenters = ["RZ19", "vagrant"]
@@ -168,7 +167,7 @@ job "tuwunel" {
             }
 
             config {
-                image   = "alpine:3.20"
+                image   = "alpine:3.24"
                 command = "sh"
                 args = [
                     "-ec",
@@ -314,7 +313,22 @@ allow_room_creation = true
 [global.well_known]
 client = "${var.matrix_client_baseurl}"
 server = "${var.matrix_federation_server}"
-livekit_url = "https://${var.matrix_rtc_hostname}/livekit/jwt"
+
+# Tuwunel advertises [global.livekit] as "m.livekit" by itself. Element Call
+# 0.28.1/0.28.2 (embedded in Element X 26.11) only recognizes "livekit". The url
+# must be identical to global.livekit.url.
+[[global.well_known.rtc_transports]]
+type = "livekit"
+url = "wss://${var.matrix_rtc_hostname}"
+
+# users of other homeservers can watch and listen, but only publish audio and
+# video when their server is listed in remote_publish_servers
+[global.livekit]
+url = "wss://${var.matrix_rtc_hostname}"
+{{ with nomadVar "nomad/jobs/tuwunel/matrix-rtc" }}
+api_key = "{{ .livekit_key }}"
+api_secret = "{{ .livekit_secret }}"
+{{ end }}
 
 [[global.identity_provider]]
 brand = "authserver"

@@ -50,7 +50,7 @@ job "mcp-agent-mail" {
             }
 
             config {
-                image   = "alpine:3.20"
+                image   = "alpine:3.24"
                 command = "sh"
                 args = [
                     "-ec",
@@ -108,7 +108,7 @@ job "mcp-agent-mail" {
             config {
                 # Rust rewrite: https://github.com/Dicklesworthstone/mcp_agent_mail_rust
                 # Image entrypoint is `tini -- mcp-agent-mail serve --no-tui`, runs as uid 10001.
-                image = "ghcr.io/dicklesworthstone/mcp_agent_mail_rust:0.3.40"
+                image = "ghcr.io/dicklesworthstone/mcp_agent_mail_rust:0.3.41"
 
                 ports = ["http"]
             }
@@ -160,8 +160,8 @@ job "mcp-agent-mail" {
             driver = "docker"
 
             config {
-                # 1.27 is EOL (tag frozen at 1.27.5); 1.30.7 has the 2026-11-18 security fixes
-                image = "nginx:1.30.7-alpine"
+                # 1.27 is EOL (tag frozen at 1.27.5); 1.30.9 has the 2026-12-09 security fixes
+                image = "nginx:1.30.9-alpine"
                 ports = ["http"]
 
                 # Use the rendered config directly.

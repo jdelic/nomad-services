@@ -1,6 +1,6 @@
-variable "matrix_server_name" {
+variable "matrix_client_hostname" {
     type        = string
-    description = "Matrix homeserver identity, e.g. example.com"
+    description = "Public hostname of the Tuwunel homeserver, which receives LiveKit's webhooks, e.g. matrix.example.com"
 }
 
 variable "matrix_rtc_hostname" {
@@ -34,11 +34,6 @@ job "tuwunel-livekit" {
 
         network {
             mode = "host"
-
-            port "jwt" {
-                static = 8081
-                host_network = "default"
-            }
 
             port "ws" {
                 static = 7880
@@ -189,7 +184,7 @@ job "tuwunel-livekit" {
             }
 
             config {
-                image = "livekit/livekit-server:v1.13.7"
+                image = "livekit/livekit-server:v1.14.1"
                 network_mode = "host"
                 args  = ["--config", "/local/livekit.yaml"]
             }
@@ -203,7 +198,7 @@ port: {{env "NOMAD_PORT_ws"}}
 bind_addresses:
     - {{env "NOMAD_IP_ws"}}
 room:
-    auto_create: true
+    auto_create: false  # Tuwunel creates the room before it hands out a token
 logging:
     level: debug
     sample: true
@@ -223,6 +218,12 @@ keys:
 {{ with nomadVar "nomad/jobs/tuwunel-livekit/matrix-rtc" }}
     {{ .livekit_key }}: "{{ .livekit_secret }}"
 {{ end }}
+webhook:
+{{ with nomadVar "nomad/jobs/tuwunel-livekit/matrix-rtc" }}
+    api_key: "{{ .livekit_key }}"
+{{ end }}
+    urls:
+        - https://${var.matrix_client_hostname}/_tuwunel/livekit/webhook
 turn:
     enabled: false
     external_tls: true
@@ -241,68 +242,6 @@ EOF
             resources {
                 cpu    = 1000
                 memory = 1024
-            }
-        }
-
-        task "jwt" {
-            driver = "docker"
-
-            service {
-                name     = "tuwunel-matrix-rtc-jwt"
-                provider = "consul"
-                port     = "jwt"
-                tags = [
-                    "smartstack:proxypath:${var.matrix_rtc_hostname}:/livekit/jwt",
-                    "smartstack:proxypath-strip-prefix:/livekit/jwt",
-                    "smartstack:protocol:https",
-                    "smartstack:mode:http",
-                    "smartstack:external",
-                    "smartstack:hostport:tcp:8081",
-                ]
-
-                check {
-                    name     = "matrix-rtc-jwt-http"
-                    type     = "http"
-                    port     = "jwt"
-                    path     = "/healthz"
-                    interval = "15s"
-                    timeout  = "5s"
-                }
-            }
-
-            volume_mount {
-                volume      = "host-ca-bundle"
-                destination = "/etc/ssl/certs/ca-certificates.crt"
-                read_only   = true
-            }
-
-            config {
-                image = "ghcr.io/element-hq/lk-jwt-service:0.5.0"
-                network_mode = "host"
-            }
-
-            env {
-                LIVEKIT_FULL_ACCESS_HOMESERVERS = "${var.matrix_server_name}"
-                LIVEKIT_JWT_BIND                = "${NOMAD_IP_jwt}:${NOMAD_PORT_jwt}"
-                LIVEKIT_URL                     = "wss://${var.matrix_rtc_hostname}"
-            }
-
-            template {
-                destination = "${NOMAD_SECRETS_DIR}/matrix-rtc.env"
-                env         = true
-                change_mode = "restart"
-
-                data = <<-EOF
-{{ with nomadVar "nomad/jobs/tuwunel-livekit/matrix-rtc" -}}
-LIVEKIT_KEY={{ .livekit_key }}
-LIVEKIT_SECRET={{ .livekit_secret }}
-{{ end -}}
-EOF
-            }
-
-            resources {
-                cpu    = 100
-                memory = 128
             }
         }
     }
